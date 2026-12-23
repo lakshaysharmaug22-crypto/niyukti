@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "niyukti"
-version = "0.1.0"
+version = "0.2.0"
 description = "Deploy an operations agent into a company the way you would post a new hire."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,8 +13,10 @@ authors = [{ name = "Lakshay Sharma", email = "lakshay.up23@gmail.com" }]
 dependencies = [
   "defusedxml>=0.7",
   "fastapi>=0.115",
+  "mcp>=2.4,<3",
   "openpyxl>=3.1",
-  "pydantic>=2.9",
+  "pydantic>=2.12",
+  "pyjwt[crypto]>=2.10",
   "pypdf>=5",
   "pyyaml>=6",
   "reportlab>=4.2",
@@ -31,7 +33,7 @@ niyukti = "niyukti.cli:main"
 include = ["niyukti*"]
 
 [tool.setuptools.package-data]
-niyukti = ["companies/*/*.yaml"]
+niyukti = ["companies/*/*.yaml", "discovery/*.yaml"]
 
 [tool.ruff]
 line-length = 128
