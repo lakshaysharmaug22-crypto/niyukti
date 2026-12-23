@@ -5,3 +5,9 @@ fields: {}
 questions:
   undocumented_vehicle_class: [unclear_column, shipments.VehClass]
   undocumented_pod_status: [unclear_column, shipments.PodStatus]
+
+# What the answer key calls a mail, and its file.
+documents:
+  circular_7: 2026-10-12_circular_7
+  circular_9: 2026-11-11_circular_9
+  sahyadri_agreement: 2026-03-02_sahyadri

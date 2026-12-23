@@ -3,3 +3,7 @@ fields: {}
 questions:
   terms_follow_installation_date: [version_date, warranty_terms_2026]
   undocumented_plan_code: [unclear_column, customers.plan]
+
+# What the answer key calls a mail, and its file.
+documents:
+  recall_notice: 2026-06-18_recall
