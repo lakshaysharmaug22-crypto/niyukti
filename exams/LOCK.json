@@ -1,6 +1,12 @@
 {
   "contract": "1.0",
   "splits": {
+    "devdar/crossing": {
+      "cases": 40,
+      "cases_sha256": "4aff01590780d6b76c7dc0df89d667a2b4d94240aa59aa3117668f004bc3d9f4",
+      "answers_sha256": "be9e069834582419650f760c83ea47b15d15b71b76e2c004b16108ab6f396c32",
+      "systems_sha256": "504ee92c036f40717800b5b53a0f4831a709db065fe4a1d9c5900dc966fc4b69"
+    },
     "devdar/dev": {
       "cases": 60,
       "cases_sha256": "7a90b2f234ad541a24dbd54e8d4a9ce3b5703e07e9be6426023c7bcf61f6ce81",

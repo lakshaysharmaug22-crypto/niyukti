@@ -30,4 +30,4 @@ def test_lock_notices_one_changed_answer(tmp_path):
 
 def test_every_split_is_locked():
     splits = json.loads(LOCK.read_text())["splits"]
-    assert len(splits) == 10 and "thar/train" not in splits and "thar/dev" not in splits
+    assert len(splits) == 11 and "devdar/crossing" in splits and "thar/train" not in splits and "thar/dev" not in splits

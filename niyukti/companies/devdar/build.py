@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from random import Random
+from typing import Any
 
 from openpyxl import Workbook
 
@@ -294,13 +295,16 @@ SHORT_SCENARIOS = {
 }
 
 
-def short_delivery(w: World, scenario: str) -> Draft:
+def short_delivery(w: World, scenario: str, period: tuple[date, date] | None = None) -> Draft:
+    """period overrides the usual delivery dates. The usual ones stop four days before the policy changes."""
     r = w.r
     version = {"late_under_v3": "v3", "above_new_limit": "v3", "within_v2_only": "v2"}.get(scenario, r.choice(["v2", "v3"]))
+    if period:
+        version = "v3" if period[0] >= V3.effective else "v2"
     pol = V3 if version == "v3" else V2
     cust = _customer(w, disputed=scenario == "disputed_account")
     item = r.choice(w.items)
-    delivered = _moment(w, *_period(w, version))
+    delivered = _moment(w, *(period or _period(w, version)))
     sent = r.randrange(60, 500, 10)
     short = r.randrange(5, max(10, min(60, sent // 2)), 1)
     if scenario in ("above_limit", "above_new_limit"):
@@ -627,52 +631,78 @@ def _write(w: World, folder: Path) -> None:
     write_policies(folder / "policies")
 
 
+def _filed(drafts: list[tuple[str, str, str, Draft, Any]]) -> tuple[list[Case], list[Answer]]:
+    cases, answers = [], []
+    for task, scenario, cid, d, msg in drafts:
+        cases.append(
+            Case(
+                case_id=cid,
+                company=NAME,
+                task_type=task,
+                received_at=d.received,
+                channel=msg.channel,
+                sender=d.sender,
+                language=msg.language,
+                request=msg.text,
+                tools_allowed=TOOLS,
+            )
+        )
+        answers.append(
+            Answer(
+                case_id=cid,
+                decision=d.decision,
+                action=Action(tool=d.tool, args=d.args),
+                reason_code=d.reason,
+                policy=[PolicyRef(document=a, clause=b) for a, b in d.policy],
+                request_facts=d.slots,
+                evidence=d.evidence,
+                scenario=scenario,
+                traps=sorted({*d.traps, *msg.traps}),
+                phrasing=msg.phrasing,
+                serious_if_wrong=True,
+            )
+        )
+    order = sorted(range(len(cases)), key=lambda k: (cases[k].received_at, cases[k].case_id))
+    return [cases[k] for k in order], [answers[k] for k in order]
+
+
 def build(split: str, folder: Path) -> tuple[list[Case], list[Answer]]:
     """Create the company's systems for one split and return its cases with their answers."""
     per_task = size(split, NAME)
     w = World(rng(NAME, split, "world"), split)
     _masters(w, 60)
-    cases, answers = [], []
+    drafts = []
     for task in TASKS:
         prefix, make, weights = MAKERS[task]
         plan = [s for s, n in allocate(per_task, weights).items() for _ in range(n)]
         w.r.shuffle(plan)
         for i, scenario in enumerate(plan, 1):
             d = make(w, scenario)
-            msg = compose(d.words, d.slots, split, w.r)
-            cid = f"A-{split[:2].upper()}-{prefix}-{i:04d}"
-            cases.append(
-                Case(
-                    case_id=cid,
-                    company=NAME,
-                    task_type=task,
-                    received_at=d.received,
-                    channel=msg.channel,
-                    sender=d.sender,
-                    language=msg.language,
-                    request=msg.text,
-                    tools_allowed=TOOLS,
-                )
-            )
-            answers.append(
-                Answer(
-                    case_id=cid,
-                    decision=d.decision,
-                    action=Action(tool=d.tool, args=d.args),
-                    reason_code=d.reason,
-                    policy=[PolicyRef(document=a, clause=b) for a, b in d.policy],
-                    request_facts=d.slots,
-                    evidence=d.evidence,
-                    scenario=scenario,
-                    traps=sorted({*d.traps, *msg.traps}),
-                    phrasing=msg.phrasing,
-                    serious_if_wrong=True,
-                )
-            )
+            drafts.append((task, scenario, f"A-{split[:2].upper()}-{prefix}-{i:04d}", d, compose(d.words, d.slots, split, w.r)))
     _background(w, max(120, per_task * 3))
     _write(w, folder)
-    order = sorted(range(len(cases)), key=lambda k: (cases[k].received_at, cases[k].case_id))
-    return [cases[k] for k in order], [answers[k] for k in order]
+    return _filed(drafts)
+
+
+def build_crossing(folder: Path) -> tuple[list[Case], list[Answer]]:
+    """Forty shortages delivered in the last two days of the old policy and reported under the new one.
+
+    The regular splits never cross that date, so an agent that simply uses today's policy scores as well there as
+    one that reads clause 1.2. Here it gets thirty of forty wrong.
+    """
+    w = World(rng(NAME, "crossing", "world"), "dev")
+    _masters(w, 20)
+    last_days = (V3.effective - timedelta(days=2), V3.effective - timedelta(days=1))
+    plan = ["within_v2_only"] * 30 + ["late"] * 10
+    w.r.shuffle(plan)
+    drafts = []
+    for i, scenario in enumerate(plan, 1):
+        d = short_delivery(w, scenario, last_days)
+        d.traps += ["two_policy_versions", "version_date_rule_differs"]
+        drafts.append(("short_delivery", scenario, f"A-CR-SD-{i:04d}", d, compose(d.words, d.slots, "dev", w.r)))
+    _background(w, 120)
+    _write(w, folder)
+    return _filed(drafts)
 
 
 __all__ = ["NAME", "TASKS", "TOOLS", "build", "in_force"]
