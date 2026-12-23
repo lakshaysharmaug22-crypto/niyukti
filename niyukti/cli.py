@@ -1,4 +1,4 @@
-"""niyukti build | check | lock | stats | serve | discover | desk"""
+"""niyukti build | check | lock | stats | serve | discover | desk | search | work | score"""
 
 from __future__ import annotations
 
@@ -18,15 +18,21 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA, EXAMS, LOCK = ROOT / "data", ROOT / "exams", ROOT / "exams" / "LOCK.json"
 
 
+CROSSING = ("devdar", "crossing")  # not a split: forty extra cases that cross the day the policy changed
+
+
 def pairs() -> list[tuple[str, str]]:
     return [(c, s) for c in NAMES for s, split in SPLITS.items() if c in split.per_task]
 
 
 def build(out: Path) -> None:
-    for company, split in pairs():
+    for company, split in [*pairs(), CROSSING]:
         folder = out / company / split
         shutil.rmtree(folder, ignore_errors=True)
-        cases, answers = load(company).build(split, folder / "systems")
+        make = load(company)
+        cases, answers = (
+            make.build_crossing(folder / "systems") if (company, split) == CROSSING else make.build(split, folder / "systems")
+        )
         dump_jsonl(cases, folder / "cases.jsonl")
         dump_jsonl(answers, folder / "answers.jsonl")
         print(f"built {company}/{split}: {len(cases)} cases")
@@ -52,6 +58,11 @@ def check(out: Path) -> int:
         for name in ("cases.jsonl", "answers.jsonl"):
             if (EXAMS / company / name).read_bytes() != (out / company / "exam" / name).read_bytes():
                 problems.append(f"exams/{company}/{name} is not what the generator produces")
+    folder = out / "/".join(CROSSING)
+    cases, answers = _read(out, *CROSSING)
+    total += len(cases)
+    problems += audit.disagreements(CROSSING[0], folder / "systems", cases, answers) + audit.missing_facts(cases, answers)
+    prints["/".join(CROSSING)] = fingerprint(folder)
     problems += differences(LOCK, prints)
     for p in problems[:20]:
         print("FAIL", p)
@@ -64,9 +75,9 @@ def lock(out: Path) -> None:
         for name in ("cases.jsonl", "answers.jsonl"):
             (EXAMS / company).mkdir(parents=True, exist_ok=True)
             shutil.copyfile(out / company / "exam" / name, EXAMS / company / name)
-    write_lock(LOCK, {f"{c}/{s}": fingerprint(out / c / s) for c, s in pairs()})
+    write_lock(LOCK, {f"{c}/{s}": fingerprint(out / c / s) for c, s in [*pairs(), CROSSING]})
     write_schemas(ROOT / "contracts")
-    print(f"locked {len(pairs())} splits in {LOCK.relative_to(ROOT)}")
+    print(f"locked {len(pairs()) + 1} sets in {LOCK.relative_to(ROOT)}")
 
 
 def stats(out: Path) -> None:
@@ -101,6 +112,70 @@ def discover(out: Path, company: str) -> int:
     return 0
 
 
+def search(out: Path) -> int:
+    """How often each way of searching shows the agent the clause that decides the case."""
+    from niyukti.search import Index, database
+    from niyukti.search.evaluate import evaluate
+
+    print("| Company | What the agent reads | Has the deciding clause | Words to read |\n|---|---|---|---|")
+    with database() as url:
+        index = Index(url)
+        for company in NAMES:
+            pairs_ = list(zip(*_read(out, company, "exam"), strict=True))
+            for f in evaluate(index, company, out / company / "exam" / "systems", pairs_):
+                print(f"| {load(company).TITLE} | {f.way} | {f.complete / f.cases:.0%} of {f.cases} | {f.words} |")
+        index.close()
+    return 0
+
+
+def _model(a: argparse.Namespace):
+    from niyukti.agent.model import Remembered, from_settings
+
+    if a.replay and not a.model:
+        return Remembered(a.replay)
+    model = from_settings(a.model, a.url)
+    return Remembered(a.replay, model) if a.replay else model
+
+
+def work(a: argparse.Namespace) -> int:
+    """One case, step by step, with a live model or a recording."""
+    from niyukti.agent.bench import posted
+
+    cases, _ = _read(a.data, "devdar", a.split)
+    case = next((c for c in cases if c.case_id == a.case), cases[0])
+    with posted("devdar", a.data / "devdar" / a.split, cases, _model(a)) as agent:
+        s = agent.work(case)
+    print(
+        f"{case.case_id}, received {case.received_at:%d %b %Y %H:%M} from {case.sender}\n  {' '.join(case.request.split())}\n"
+    )
+    print("facts    ", s["facts"])
+    print("opened   ", ", ".join(s["evidence"]["calls"]))
+    print("version  ", s["basis"], "->", ", ".join(dict.fromkeys(c["document"] for c in s["clauses"])))
+    for x in s["sums"]:
+        print("sum      ", f"{x['what']}: {x['formula']} = {x['result']}")
+    for c in s["reply"].get("checks", []):
+        print("check    ", f"{c['clause']}: {c['finding']}" + ("  <- decides" if c["decides"] else ""))
+    print("outcome  ", {k: v for k, v in s["outcome"].items() if k != "result"})
+    return 0
+
+
+def score(a: argparse.Namespace) -> int:
+    import json
+
+    from niyukti.agent.bench import posted, summary
+    from niyukti.agent.bench import score as run
+    from niyukti.agent.briefing import Briefing
+
+    folder = a.data / "devdar" / a.split
+    cases, answers = _read(a.data, "devdar", a.split)
+    pairs_ = list(zip(cases, answers, strict=True))[: a.limit]
+    told = Briefing() if a.no_briefing else None
+    with posted("devdar", folder, cases, _model(a), told, a.plain) as agent:
+        rows = run(agent, pairs_, a.keep, a.workers)
+    print(json.dumps(summary(rows), indent=2))
+    return 0
+
+
 def desk(out: Path, split: str, port: int) -> int:
     """Devdar's tools behind the gate, with three sign-ins made for this run."""
     import uvicorn
@@ -109,25 +184,38 @@ def desk(out: Path, split: str, port: int) -> int:
     from niyukti.gate import Gate
     from niyukti.gate.server import create_app
     from niyukti.gate.signin import Client, Issuer
+    from niyukti.search import Index, database
 
     folder, work, url = out / "devdar" / split, out / "desk" / "devdar" / split, f"http://127.0.0.1:{port}"
-    gate = Gate("devdar", DevdarDesk(folder / "systems", work), TOOLKIT, load_cases(folder / "cases.jsonl"), work / "gate.db")
     people = {"agent": {"read", "write"}, "reviewer": {"read", "approve"}, "supervisor": {"read", "manage"}}
     made = [Client.new(name, {f"devdar:{x}" for x in scopes}) for name, scopes in people.items()]
     print(f"tools at {url}/mcp, sign in at {url}/token")
     for client, secret in made:
         print(f"  {client.name:<10} {secret}")
-    uvicorn.run(create_app(gate, Issuer(url, f"{url}/mcp", [c for c, _ in made])), port=port, log_level="warning")
+    with database() as address:
+        systems = DevdarDesk(folder / "systems", work, Index(address))
+        gate = Gate("devdar", systems, TOOLKIT, load_cases(folder / "cases.jsonl"), work / "gate.db")
+        uvicorn.run(create_app(gate, Issuer(url, f"{url}/mcp", [c for c, _ in made])), port=port, log_level="warning")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="niyukti", description=__doc__)
-    p.add_argument("command", choices=["build", "check", "lock", "stats", "serve", "discover", "desk"])
+    commands = ["build", "check", "lock", "stats", "serve", "discover", "desk", "search", "work", "score"]
+    p.add_argument("command", choices=commands)
     p.add_argument("company", nargs="?", default="devdar", choices=NAMES, help="for discover")
     p.add_argument("--data", type=Path, default=DATA)
-    p.add_argument("--split", default="dev", help="which split's systems to serve")
+    p.add_argument("--split", default="dev", help="which set of cases, and whose systems")
     p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--case", help="for work: a case number")
+    p.add_argument("--model", default="", help="such as qwen3.5:4b; the address comes from --url or NIYUKTI_MODEL_URL")
+    p.add_argument("--url", default="")
+    p.add_argument("--replay", type=Path, help="a file of recorded replies: read from it, and add to it if there is a model")
+    p.add_argument("--keep", type=Path, help="for score: a file of marked cases, so a stopped run can continue")
+    p.add_argument("--limit", type=int)
+    p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--plain", action="store_true", help="for score: the simple tool loop, to compare with")
+    p.add_argument("--no-briefing", action="store_true", help="for score: an agent that never asked the customer anything")
     a = p.parse_args(argv)
     if a.command == "serve":
         import uvicorn
@@ -142,6 +230,10 @@ def main(argv: list[str] | None = None) -> int:
         return desk(a.data, a.split, a.port)
     if a.command == "check":
         return check(a.data)
+    if a.command == "search":
+        return search(a.data)
+    if a.command in ("work", "score"):
+        return {"work": work, "score": score}[a.command](a)
     {"build": build, "lock": lock, "stats": stats}[a.command](a.data)
     return 0
 

@@ -11,24 +11,30 @@ import pytest
 import uvicorn
 from mcp import Client
 from mcp.client.oauth import ClientCredentialsAuth
+from perfect import PerfectReader
+from test_agent import FACTS
 
+from niyukti.agent.bench import first_days, mark
+from niyukti.agent.graph import Agent, kinds
+from niyukti.agent.toolbox import OverMcp
 from niyukti.companies.devdar.desk import TOOLKIT, DevdarDesk
-from niyukti.gate import Gate, Level, Principal
+from niyukti.gate import Gate, Level, Principal, Refused
 from niyukti.gate.server import create_app
 from niyukti.gate.signin import TOKEN_LIFE, Issuer
 from niyukti.gate.signin import Client as Account
+from niyukti.search import Index
 
 BOSS = Principal("supervisor", frozenset({"devdar:manage"}))
 
 
 @pytest.fixture(scope="module")
-def desk(exams, tmp_path_factory):
+def desk(exams, tmp_path_factory, postgres):
     folder, cases, answers = exams["devdar"]
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     url, work, ahead = f"http://127.0.0.1:{port}", tmp_path_factory.mktemp("desk"), [0.0]
-    gate = Gate("devdar", DevdarDesk(folder, work), TOOLKIT, cases, work / "gate.db")
+    gate = Gate("devdar", DevdarDesk(folder, work, Index(postgres)), TOOLKIT, cases, work / "gate.db")
     rights = {"agent": {"read", "write"}, "reviewer": {"read", "approve"}, "supervisor": {"read", "manage"}}
     made = [Account.new(n, {f"devdar:{x}" for x in r}) for n, r in rights.items()]
     issuer = Issuer(url, f"{url}/mcp", [c for c, _ in made], clock=lambda: time.time() + ahead[0])
@@ -75,7 +81,7 @@ def test_an_agent_works_a_case_and_a_person_approves_it(desk):
     assert set(tools) == {t.name for t in TOOLKIT}
     assert tools["invoice.get"].annotations.read_only_hint and tools["order.release"].annotations.destructive_hint
     assert tools["credit_note.create"].input_schema["properties"]["invoice_no"]["pattern"] == r"^DP-\d{5}$"
-    assert seen.structured_content["result"]["rows"][0]["hold_cd"] == "L"
+    assert seen.structured_content["result"]["ORDHDR"][0]["hold_cd"] == "L"
     assert asked.structured_content["status"] == "waiting"
     assert wrong.is_error and "wrong_kind_of_case" in wrong.content[0].text
 
@@ -141,3 +147,25 @@ def test_one_account_cannot_both_act_and_approve():
     both, _ = Account.new("too_much", {"devdar:write", "devdar:approve"})
     with pytest.raises(ValueError, match="may not both act and approve"):
         Issuer("http://a", "http://a/mcp", [both])
+
+
+def test_the_agent_works_the_same_over_the_network(desk, exams):
+    """The graph only knows a toolbox. Over MCP it signs in, finds the tools and reaches the same decisions."""
+    url, gate, answers, secrets, _, _ = desk
+    folder, cases, _ = exams["devdar"]
+    for task in ("short_delivery", "expiry_return"):
+        gate.set_level(BOSS, "agent", task, Level.OBSERVE, "test")
+    pairs = [p for p in zip(cases, answers, strict=True) if p[0].task_type != "licence_hold"][:4]
+    box = OverMcp(url, "agent", secrets["agent"], "devdar")
+    listed = {t.name: t for t in box.tools()}
+    assert set(listed) == {t.name for t in TOOLKIT}
+    for t in TOOLKIT:
+        over = listed[t.name]
+        assert (over.writes, over.tasks, over.decision) == (t.writes, t.tasks, t.decision)
+        assert "case_id" not in over.schema["properties"] and "dry_run" not in over.schema["properties"]
+    assert listed["gate_log.get"].concepts() == {"invoice_no": "invoice_number"}
+    agent = Agent(box, PerfectReader(pairs, FACTS), first_days("devdar", folder), kinds("devdar"))
+    rows = [mark(c, a, agent.work(c)) for c, a in pairs]
+    assert [(r["correct"], r["got"].get("status"), r["got"].get("why")) for r in rows] == [(True, "noted", None)] * 4
+    with pytest.raises(Refused, match="wrong_kind_of_case"):
+        box.call(pairs[0][0].case_id, "order.get", {"order_no": "SO-10000"})

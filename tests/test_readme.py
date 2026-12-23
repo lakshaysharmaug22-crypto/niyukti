@@ -10,6 +10,7 @@ from niyukti.companies import NAMES, load
 from niyukti.contract import load_answers, load_cases
 from niyukti.discovery import discover, score
 from niyukti.discovery.report import markdown
+from niyukti.search.evaluate import evaluate
 
 README = (ROOT / "README.md").read_text("utf-8")
 
@@ -47,3 +48,25 @@ def test_quoted_discovery_results_are_right(tmp_path):
 
 def test_quoted_exam_size_is_right():
     assert f"All {len(_exam('devdar')[0])} correct actions" in README
+
+
+def test_quoted_totals_and_search_results_are_right(exams, crossing, index):
+    total = sum(json.loads((ROOT / "exams" / "LOCK.json").read_text("utf-8"))["splits"][k]["cases"] for k in _locked())
+    assert f"{total:,} cases, 0 disagreements" in README
+    rows = {name: [] for name in NAMES}
+    for name in NAMES:
+        folder, cases, answers = exams[name]
+        rows[name] = evaluate(index, name, folder, list(zip(cases, answers, strict=True)))
+    for i, start in enumerate(
+        ("Top 5 passages for the customer's message", "Top 5 passages for the kind of case", "**Find the documents")
+    ):
+        line = next(x for x in README.splitlines() if x.startswith(f"| {start}"))
+        shown = [int(n) for n in re.findall(r"(\d+)%", line)]
+        assert shown == [round(100 * rows[n][i].complete / rows[n][i].cases) for n in NAMES]
+    low, high = map(int, re.search(r"costs (\d+) to (\d+) words", README).groups())
+    words = [rows[n][2].words for n in NAMES]
+    assert (min(words), max(words)) == (low, high)
+
+
+def _locked():
+    return json.loads((ROOT / "exams" / "LOCK.json").read_text("utf-8"))["splits"]

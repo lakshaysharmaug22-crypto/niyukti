@@ -8,7 +8,7 @@ Most AI pilots work in the demo and stall at the customer. The database has colu
 
 I am deploying it at three simulated companies with nothing in common, to measure how much has to be rebuilt each time.
 
-> **Status.** Done: the three companies, the locked exams, the first look at a new customer, and the permission gate every action goes through. Next is the agent itself. No model has been scored yet, so there are no accuracy numbers here.
+> **Status.** Done: the three companies, the locked exams, the first look at a new customer, the permission gate, and the agent with its document search. Next: scoring it with live open models. Until then there are no accuracy numbers for a model here, and every figure below says what it measures.
 
 ## The three companies
 
@@ -77,6 +77,48 @@ flowchart LR
 - **The log shows tampering.** Each entry carries a fingerprint of the one before it, and refusals are recorded too.
 - **It does not get in the way.** All 150 correct actions in Devdar's exam pass.
 
+## The agent: a model reads, code checks, the gate decides
+
+```mermaid
+flowchart LR
+    R[Read<br/>the message] --> L[Look up<br/>every record]
+    L --> V[Find the rules<br/>in force that day]
+    V --> S[List the sums]
+    S --> D[Decide,<br/>clause by clause]
+    D --> C{Check}
+    C -->|made-up detail| D
+    C -->|three bad tries| H[A person<br/>takes over]
+    C -->|ok| G[Gate]
+    G -->|needs approval| P[Saved, waiting<br/>for a person]
+    P --> G
+```
+
+The model does four small jobs: read the message, pick the date that settles the policy version, list the sums, and decide. Everything that has one right answer is done in code.
+
+- **It follows the trail by itself.** Each tool says what its inputs are, and discovery knows which columns hold the same thing. So message leads to invoice, invoice to batch, batch to expiry date, with no model call and no code written for this customer.
+- **It uses what the customer told it.** Status 7 reaches the model as "the account is under dispute", because the question was asked in the first days. Skip the questions and it is just a 7.
+- **The model writes the sum, a calculator works it out.** Every figure must already be in the message, a record or a rule. An amount misremembered by 25 paise is sent back.
+- **Quotes are checked word for word** against the clause it says decided the case.
+- **A case can wait.** State is saved in Postgres after each step. The tests stop the process while a case waits for approval, start a new one, and finish it without asking the model anything twice.
+
+### Is the pipeline good enough for a model to succeed?
+
+Before blaming a model, I tested everything around it with a *perfect reader*: a stand-in that never misreads, but sees only what the prompt contains. It gets **all 150** of Devdar's exam cases right, so nothing a decision needs is lost on the way. Any miss a real model makes is its own.
+
+That test also exposed a gap in my own data. No regular case was delivered under the old policy and reported under the new one, so "just use today's policy" was never punished. I added 40 cases that cross that date and left the exam untouched. The perfect reader gets **40 of 40**. The shortcut gets **10 of 40**.
+
+### Finding the rule
+
+The usual recipe, handing the model the five best-matching passages, does badly here. The policies say *stop at the first check that decides the case*, and nobody can follow that from loose passages. So the agent uses search to find the right documents, then reads those whole.
+
+| Share of exam cases where the agent sees the clause that decides | Devdar | Konkan | Thar |
+|---|---|---|---|
+| Top 5 passages for the customer's message | 27% | 31% | 21% |
+| Top 5 passages for the kind of case | 44% | 42% | 50% |
+| **Find the documents, then read them whole** | **100%** | **90%** | **97%** |
+
+It costs 231 to 439 words of reading instead of about 70. These are keyword-search numbers. Search by meaning (pgvector) is built and joined to it, and has not been measured yet. The misses at Konkan and Thar are rules that exist only in an email.
+
 ## How a case works
 
 ```mermaid
@@ -112,7 +154,7 @@ A case is what the agent sees, and an answer is what the marker sees. They are s
 
 A generator that marks its own homework proves nothing, so every answer is worked out twice. `solve.py` in each company knows nothing about how the data was made. It queries the database, calls the SOAP service, reads the limits out of the PDF text and the changes out of the mailbox, then decides. The build fails if it disagrees with the key on any case.
 
-- **5,520 cases, 0 disagreements** between key and solver.
+- **5,560 cases, 0 disagreements** between key and solver.
 - Tests also break the data on purpose (swap day and month in the gate log, delete the circulars, shift the clock) and confirm the answers change.
 - The exam shares no reference number and no message with training data. About 40% of exam cases use wording that appears nowhere else.
 - Giving the same reply to every case scores between 9% and 33%, depending on the task.
@@ -124,7 +166,7 @@ A generator that marks its own homework proves nothing, so every answer is worke
 | rollout | 600 | 600 | 600 | The stream an agent works through as it earns trust |
 | exam | 150 | 150 | 300 | Locked, scored only to report a result |
 
-All ten splits are fingerprinted in [`exams/LOCK.json`](exams/LOCK.json). CI rebuilds everything from scratch on Python 3.11 and 3.13 and fails if one character differs.
+All ten splits, and the 40 crossing cases, are fingerprinted in [`exams/LOCK.json`](exams/LOCK.json). CI rebuilds everything from scratch on Python 3.11 and 3.13 and fails if one character differs.
 
 ## Run it
 
@@ -133,21 +175,34 @@ pip install -e '.[dev]'
 niyukti build      # create all three companies in data/, a few seconds
 niyukti check      # solve every case a second time and verify the lock
 niyukti discover   # map Devdar and list the questions
+niyukti search     # how often search finds the clause that decides
 niyukti desk       # Devdar's tools behind the gate, over MCP
 niyukti serve      # Konkan's SOAP service and Thar's API on :8080
 pytest -q
 ```
+
+With a model running, such as `ollama run qwen3.5:4b`:
+
+```bash
+niyukti work --model qwen3.5:4b                  # one case, step by step
+niyukti score --model qwen3.5:4b --split dev     # 60 practice cases, marked
+niyukti score --model qwen3.5:4b --plain         # the same cases with a simple tool loop, to compare
+```
+
+Any address that speaks OpenAI's API works too: set `NIYUKTI_MODEL_URL`. Postgres with pgvector is started for you, or set `DATABASE_URL` to use your own. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces to Langfuse or another viewer.
 
 ## Limits
 
 - The companies are simulated. The messiness is modelled on real systems, but no real customer data is used and results will not carry over one to one.
 - Messages come from hand-written templates, so they are less varied than a real inbox.
 - Every case has one right answer under the written policy. Real desks have some that do not.
-- Only Devdar has tools behind the gate so far. The sign-in service is a small stand-in for a customer's own identity provider.
+- The checks can tell that a decision is made up. They cannot tell that it is wrong.
+- Devdar's rules fit on two pages, so reading them whole is cheap. At a customer with thick manuals the agent would read whole sections instead.
+- Only Devdar has tools behind the gate so far, so the agent works only there. The sign-in service is a small stand-in for a customer's own identity provider.
 
 ## Next
 
-1. The agent, with search over the dated policies, scored with a live open model
+1. Live scores: three open models, against a simple tool loop on the same cases
 2. The rule for promotion from one level to the next, and a console to watch it happen
 3. Konkan and Thar, and five things going wrong on purpose
 
