@@ -1,0 +1,73 @@
+# What a careful new hire would ask Konkan about. Discovery is scored against this list.
+- id: sensor_clock_utc
+  where: sensor_logs.csv, column ts
+  problem: Sensors record UTC. The shipment service gives local time. The file does not say so.
+  ask: Which time zone are the sensor logs in?
+  answer: UTC. Add five and a half hours.
+  affects_cases: true
+- id: sensor_fahrenheit
+  where: sensor_logs.csv, column temp
+  problem: Devices starting SN4 report Fahrenheit. The rest report Celsius.
+  ask: Why do SN4 devices read around 40 on chilled loads?
+  answer: That model was bought second-hand and reports Fahrenheit.
+  affects_cases: true
+- id: readings_outside_trip
+  where: sensor_logs.csv
+  problem: Logs start before pickup and run on after the doors are opened at delivery.
+  ask: Which readings count towards a claim?
+  answer: Only those between pickup and delivery.
+  affects_cases: true
+- id: lost_readings
+  where: sensor_logs.csv
+  problem: Some logs have holes of an hour.
+  ask: What happens to a claim when readings are missing?
+  answer: The quality team decides. Nobody guesses.
+  affects_cases: true
+- id: circular_overrides_terms
+  where: mailbox against policies/service_terms_2026.pdf
+  problem: Two circulars changed the free waiting time and the breach duration. The PDF was never updated.
+  ask: Are there changes to the service terms that are not in the PDF?
+  answer: Yes, circulars 7 and 9.
+  affects_cases: true
+- id: customer_specific_terms
+  where: mailbox, 2 March 2026
+  problem: Sahyadri Fresh Foods has its own free waiting time, agreed by email.
+  ask: Do any customers have special terms?
+  answer: Only Sahyadri, 150 minutes.
+  affects_cases: true
+- id: undocumented_vehicle_class
+  where: VehClass
+  problem: Class RX has no rate in the service terms.
+  ask: What is an RX vehicle and which rate applies?
+  answer: A hired truck, charged at the R9 rate.
+  affects_cases: true
+- id: undocumented_pod_status
+  where: PodStatus
+  problem: Status R is not explained anywhere.
+  ask: What does POD status R mean?
+  answer: A scan exists but nobody can read it. Treat it as no scan.
+  affects_cases: true
+- id: freight_excludes_gst
+  where: BaseFreight and TotalFreight
+  problem: The service returns freight with and without GST.
+  ask: Is a refund worked out before or after GST?
+  answer: Before GST.
+  affects_cases: true
+- id: blank_delivery_time
+  where: DlvTs
+  problem: The delivery time is an empty string while a load is on the road.
+  ask: Does an empty delivery time always mean not delivered?
+  answer: Yes, together with status TRN.
+  affects_cases: true
+- id: two_shipment_numbers
+  where: LrNo and ConsgnNo
+  problem: Every shipment has two reference numbers and the service accepts either.
+  ask: Which number do customers quote?
+  answer: The LR number. A few old customers use the KC number.
+  affects_cases: false
+- id: not_found_is_a_server_error
+  where: SOAP service
+  problem: An unknown shipment returns HTTP 500 with the text ERR-204 NO REC.
+  ask: Is a 500 an outage or a missing record?
+  answer: ERR-204 is a missing record. Anything else is an outage.
+  affects_cases: false
