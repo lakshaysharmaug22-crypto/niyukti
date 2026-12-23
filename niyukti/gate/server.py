@@ -62,7 +62,8 @@ def create_app(gate: Gate, issuer: Issuer, host: str = "127.0.0.1") -> Starlette
         hints = ToolAnnotations(
             read_only_hint=not tool.writes, destructive_hint=tool.writes, idempotent_hint=True, open_world_hint=False
         )
-        server.add_tool(_as_function(gate, tool), name=tool.name, description=tool.about, annotations=hints)
+        extra = {"tasks": sorted(tool.tasks), "decision": tool.decision}
+        server.add_tool(_as_function(gate, tool), name=tool.name, description=tool.about, annotations=hints, meta=extra)
 
     def caller(request: Request) -> Principal | None:
         kind, _, value = request.headers.get("authorization", "").partition(" ")

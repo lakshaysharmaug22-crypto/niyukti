@@ -1,0 +1,18 @@
+# What a request of each kind says, as an intake form would ask it. Names are the ones discovery uses for columns.
+short_delivery:
+  about: a customer says a delivery had fewer units than the bill
+  facts:
+    invoice_number: the bill or invoice number
+    item_name: the product with its strength, such as Telmizar 500
+    quantity: how many units they say are missing
+expiry_return:
+  about: a customer wants to send back stock because of its expiry date, for credit
+  facts:
+    invoice_number: the bill or invoice number
+    item_name: the product with its strength, such as Telmizar 500
+    batch: the batch number
+    quantity: how many units they want to return
+licence_hold:
+  about: a customer wants an order released that is held because of their drug licence
+  facts:
+    order_number: the order number

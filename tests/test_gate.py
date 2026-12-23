@@ -13,10 +13,10 @@ TASKS = ("short_delivery", "expiry_return", "licence_hold")
 
 
 @pytest.fixture
-def world(exams, tmp_path):
+def world(exams, tmp_path, index):
     folder, cases, answers = exams["devdar"]
     now = [1_000_000.0]
-    gate = Gate("devdar", DevdarDesk(folder, tmp_path), TOOLKIT, cases, tmp_path / "gate.db", clock=lambda: now[0])
+    gate = Gate("devdar", DevdarDesk(folder, tmp_path, index), TOOLKIT, cases, tmp_path / "gate.db", clock=lambda: now[0])
     yield gate, answers, now
     gate.store.close()
     gate.desk.close()
@@ -180,7 +180,10 @@ def test_the_same_request_twice_acts_once(world):
     assert (one.status, two.status) == ("done", "repeat") and one.result == two.result
     assert erp(gate) == after
     assert [e["event"] for e in gate.store.entries()][-3:] == ["acting", "done", "repeat"]
-    assert refusal(lambda: gate.call(AGENT, a.case_id, "case.reject", {"reason_code": "other"})) == "case_already_settled"
+    assert (
+        refusal(lambda: gate.call(AGENT, a.case_id, "case.reject", {"reason_code": "already_returned"}))
+        == "case_already_settled"
+    )
 
 
 def test_two_cases_cannot_credit_one_shortage(world):
@@ -213,7 +216,10 @@ def test_a_crash_half_way_is_finished_not_repeated(world, monkeypatch, tool, bef
     with pytest.raises(PowerCut):
         do(gate, a)
     monkeypatch.setitem(gate.tools, tool, real)
-    assert refusal(lambda: gate.call(AGENT, a.case_id, "case.reject", {"reason_code": "other"})) == "case_already_settled"
+    assert (
+        refusal(lambda: gate.call(AGENT, a.case_id, "case.reject", {"reason_code": "already_returned"}))
+        == "case_already_settled"
+    )
     assert do(gate, a).status == "done"
     assert do(gate, a).status == "repeat"
     assert gate.desk.con.execute(count).fetchone()[0] - start == (tool == "credit_note.create")

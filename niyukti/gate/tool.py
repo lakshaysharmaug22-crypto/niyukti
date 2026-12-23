@@ -41,3 +41,5 @@ class Tool:
     """(desk, args) -> what would change. Raises NotAllowed. Used for dry runs and again just before acting."""
     tasks: frozenset[str] = frozenset()
     """The kinds of case that may use it. Empty means any."""
+    decision: str = ""
+    """For a write: what using it amounts to, in the words of the case format."""
