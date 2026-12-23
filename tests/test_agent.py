@@ -228,6 +228,17 @@ def test_a_no_changes_nothing(world, postgres):
     assert s["outcome"]["status"] == "declined" and world.erp() == before
 
 
+def test_working_a_case_again_starts_afresh(world, postgres):
+    case, answer = world.case("return_partly_accepted")
+    with PostgresSaver.from_conn_string(postgres) as saved:
+        saved.setup()
+        failed = world.agent(Spoilt(world.reader, "decide", wrong_invoice, times=9), saved).work(case)
+        assert failed["outcome"]["status"] == "handed_over"
+        s = world.agent(saved=saved).work(case)
+    row = mark(case, answer, s)
+    assert row["correct"] and row["tries"] == 1 and row["calls"] <= 4
+
+
 def test_a_crash_does_not_repeat_finished_steps(world, postgres):
     case, answer = world.case("return_accepted")
 

@@ -74,7 +74,8 @@ class Agent:
     def work(self, case: Case) -> State:
         """Returns the finished state, or a state with __interrupt__ when a person has to approve first."""
         with span(f"case {case.case_id}", {"case": case.case_id, "kind": case.task_type}):
-            start: State = {"case": case.model_dump(mode="json"), "calls": [], "history": []}
+            blank: State = {"calls": [], "history": [], "problem": "", "outcome": {}}  # saved state may hold an earlier run
+            start: State = {**blank, "case": case.model_dump(mode="json")}
             return self._run(start, case.case_id)
 
     def carry_on(self, case_id: str, review: dict[str, Any] | None = None) -> State:

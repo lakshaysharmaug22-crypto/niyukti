@@ -21,10 +21,10 @@ CREATE TABLE IF NOT EXISTS clauses (
     company text, document text, number text, section text, body text, starts date, ends date, family text,
     words tsvector GENERATED ALWAYS AS (
         setweight(to_tsvector('english', section), 'A') || setweight(to_tsvector('english', body), 'B')) STORED,
-    vec vector,
     PRIMARY KEY (company, document, number));
 CREATE INDEX IF NOT EXISTS clause_words ON clauses USING gin (words);
 """
+_VECTORS = "CREATE EXTENSION IF NOT EXISTS vector; ALTER TABLE clauses ADD COLUMN IF NOT EXISTS vec vector"
 _FILTER = """company = ANY(%(companies)s) AND (%(day)s::date IS NULL OR
     ((starts IS NULL OR starts <= %(day)s) AND (ends IS NULL OR ends >= %(day)s)))"""
 _WORDS = f"""
@@ -57,8 +57,9 @@ def database(url: str | None = None) -> Iterator[str]:
 class Index:
     def __init__(self, url: str, embed: Embed | None = None) -> None:
         self.con = psycopg.connect(url, autocommit=True, row_factory=dict_row)
-        self.con.execute("CREATE EXTENSION IF NOT EXISTS vector")
         self.con.execute(_TABLE)
+        if embed:  # search by words needs nothing but Postgres
+            self.con.execute(_VECTORS)
         self.embed = embed
 
     def close(self) -> None:
@@ -67,27 +68,19 @@ class Index:
     def add(self, company: str, clauses: Iterable[Clause]) -> int:
         """Replaces everything stored for the company, so a withdrawn document cannot linger."""
         rows = list(clauses)
-        vectors = self.embed([f"{c.section}. {c.text}" for c in rows]) if self.embed and rows else [None] * len(rows)
+        vectors = self.embed([f"{c.section}. {c.text}" for c in rows]) if self.embed and rows else []
         with self.con.transaction(), self.con.cursor() as cur:
             cur.execute("DELETE FROM clauses WHERE company = %s", (company,))
             cur.executemany(
-                "INSERT INTO clauses (company, document, number, section, body, starts, ends, family, vec) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::vector)",
-                [
-                    (
-                        company,
-                        c.document,
-                        c.number,
-                        c.section,
-                        c.text,
-                        c.starts,
-                        c.ends,
-                        c.family,
-                        v and str(list(map(float, v))),
-                    )
-                    for c, v in zip(rows, vectors, strict=True)
-                ],
+                "INSERT INTO clauses (company, document, number, section, body, starts, ends, family) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                [(company, c.document, c.number, c.section, c.text, c.starts, c.ends, c.family) for c in rows],
             )
+            if vectors:
+                cur.executemany(
+                    "UPDATE clauses SET vec = %s::vector WHERE company = %s AND document = %s AND number = %s",
+                    [(_vector(v), company, c.document, c.number) for c, v in zip(rows, vectors, strict=True)],
+                )
         return len(rows)
 
     def search(
@@ -99,7 +92,7 @@ class Index:
         if how in ("words", "both"):
             lists.append(self.con.execute(_WORDS, ask | {"k": max(k, 20)}).fetchall())
         if how in ("meaning", "both") and self.embed:
-            vec = str(list(map(float, self.embed([query])[0])))
+            vec = _vector(self.embed([query])[0])
             lists.append(self.con.execute(_MEANING, ask | {"k": max(k, 20), "vec": vec}).fetchall())
         score: dict[tuple, float] = {}
         rows: dict[tuple, dict] = {}
@@ -119,6 +112,10 @@ class Index:
             (company, list(documents), sections and list(sections), sections and list(sections)),
         ).fetchall()
         return [_clause(r) for r in got]
+
+
+def _vector(numbers: Sequence[float]) -> str:
+    return str([float(n) for n in numbers])
 
 
 def _clause(r: dict) -> Clause:
