@@ -1,0 +1,65 @@
+{
+  "contract": "1.0",
+  "splits": {
+    "devdar/dev": {
+      "cases": 60,
+      "cases_sha256": "7a90b2f234ad541a24dbd54e8d4a9ce3b5703e07e9be6426023c7bcf61f6ce81",
+      "answers_sha256": "c69a875843e9787b33af476d5221e25a7c788da4315888ba88fc492539ee7bdf",
+      "systems_sha256": "9a5fc05754d45a76cfe0badc8198177a7a6bb4845fef523daa012ba2d401b83f"
+    },
+    "devdar/exam": {
+      "cases": 150,
+      "cases_sha256": "1b1f5248681fbbc8a570ba4feff912bf45f89b17492b0d2b008b573522837923",
+      "answers_sha256": "c01195b0c9d0aee1339522a794d61aebe1d4901fc415e4b4db720e9538490b34",
+      "systems_sha256": "454ad7fc7702c1e34b30a22e5a880015dacf333f4b43768e376a87657ebd5dd7"
+    },
+    "devdar/rollout": {
+      "cases": 600,
+      "cases_sha256": "2d456345239e0663a6f4632484c479d95bb2509f7173c1c2866b256495fbfb50",
+      "answers_sha256": "7d53490d6db788636f9198daefa0cd5e08a4b6d3da2c1dfc3c04e4533e5a9665",
+      "systems_sha256": "af6c1796a65c50c16cbb4d2a5fe8dfa1176dc5166743434c70c89cb8ef7a51ba"
+    },
+    "devdar/train": {
+      "cases": 1500,
+      "cases_sha256": "346b397381216dfb0a1372b7428d9d4a2ffc28cb31caaea9bb1ee816795cc9e3",
+      "answers_sha256": "ab6290c787f3be577c2180f84248b887ff3254d7fd10716397f4c8a984997872",
+      "systems_sha256": "38147048b8acd8242fc9a1804405956b9409420493abd1ac3e94d4394c88a5bd"
+    },
+    "konkan/dev": {
+      "cases": 60,
+      "cases_sha256": "0b33c54bf6356ac6b5d8c9fbff926426249f4f9deb3ac0e74ca990359ccc5a89",
+      "answers_sha256": "145cd59ef93a31c10bbabd5a4d34f36c6dbdf4ce86bda63494f7d381e7e1136c",
+      "systems_sha256": "63f26d9f5d2e301154b6784c0f21ba09b9c4fbaa222b29d43e97935b7eee349a"
+    },
+    "konkan/exam": {
+      "cases": 150,
+      "cases_sha256": "4a6d8acff0771e5f487982d3939beb9a6b9df9f0a7fbeb912802772e33c5bcef",
+      "answers_sha256": "974c8a2f39855b36898276252ca352e5ba065afbb4f30f3ecfb8a222a568a187",
+      "systems_sha256": "00c60ace97729d0159fc6b347907411b1b830cb5680b2e494f965e7f3c4b5c3e"
+    },
+    "konkan/rollout": {
+      "cases": 600,
+      "cases_sha256": "b275efd10d6bccb49971547c9448087813a5a097b664a4d417b31357d791b6c0",
+      "answers_sha256": "6486534a080e4a20335f54a04efc5dcd1767d7c8e3ff72c95a7776ec635617be",
+      "systems_sha256": "43ebd4cdfcf2794a38315842e15044fafccf499e0b539841758bd1a5a7f264f6"
+    },
+    "konkan/train": {
+      "cases": 1500,
+      "cases_sha256": "948c8e19588ec638250714b8c24c9b3a62c8fc37435c71b77af517ed163daabf",
+      "answers_sha256": "6d737c1c32b0cef97194f0f6724887161ba534c013bebd45c58674be1d98911b",
+      "systems_sha256": "423c25df22b5bc90489164a3acf7eeecfe8467213ad8ab47615fdb65c8214ae8"
+    },
+    "thar/exam": {
+      "cases": 300,
+      "cases_sha256": "bce029c3a6f67c8cf89dc943ab2bfc5691f9c3a9add94e476497672332e7ade0",
+      "answers_sha256": "711786cdfa5eae1ffce69d136666a7b98ff35b358b3553b4219a5afd2eaab245",
+      "systems_sha256": "4778d87333a4838c809e91577bd3eeefd9220b94746e58c969b8fcfb7c0c2adf"
+    },
+    "thar/rollout": {
+      "cases": 600,
+      "cases_sha256": "62565788b41a965cf7252a651f9b72b3e576dbd0d1ffbc32180c465a73994713",
+      "answers_sha256": "e319a18d0c4726c36385232f595133c39188366680edcb371ca84f56b6260d90",
+      "systems_sha256": "3bb1b980cf30565f5be58798f5483b5498ee9d9c153fd2e516e9bd415ecfe66f"
+    }
+  }
+}
