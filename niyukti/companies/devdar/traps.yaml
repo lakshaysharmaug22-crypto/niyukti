@@ -1,0 +1,73 @@
+# What a careful new hire would ask Devdar about. Discovery is scored against this list.
+- id: two_policy_versions
+  where: policies/returns_policy_v2.pdf, policies/returns_policy_v3.pdf
+  problem: Two returns policies are on file with different time limits and approval limits.
+  ask: Which returns policy applies, and from when?
+  answer: v3 from 1 November 2026, v2 before that.
+  affects_cases: true
+- id: version_date_rule_differs
+  where: returns policy, clauses 1.2 and 1.3
+  problem: Short deliveries use the delivery date to choose the version. Expiry returns use the request date.
+  ask: Is the policy version chosen by delivery date or by request date?
+  answer: Delivery date for shortages, request date for expiry returns.
+  affects_cases: true
+- id: undocumented_customer_status
+  where: CUSTMST.stat_cd
+  problem: Status 7 is in use but missing from the CODES table.
+  ask: What does customer status 7 mean?
+  answer: The account is under dispute. Nothing is settled until accounts clears it.
+  affects_cases: true
+- id: undocumented_hold_code
+  where: ORDHDR.hold_cd
+  problem: Hold code X is in use but missing from the CODES table.
+  ask: Who placed the X holds and who can lift them?
+  answer: Management placed them. Only management can lift them.
+  affects_cases: true
+- id: undocumented_licence_flag
+  where: LICREG.vrf_fl
+  problem: Flag P is in use but missing from the CODES table.
+  ask: What does verification flag P mean?
+  answer: A provisional renewal receipt has been seen.
+  affects_cases: true
+- id: mixed_date_formats
+  where: GATELOG.dlv_ts
+  problem: The gate log stores day-month-year text. Every other date in the database is year-month-day.
+  ask: Is 03-11-2026 in the gate log 3 November or 11 March?
+  answer: 3 November. The gate clerk types day first.
+  affects_cases: true
+- id: cancelled_returns
+  where: RTNREG.stat_cd
+  problem: Cancelled returns stay in the register with status 3, described only as CXL.
+  ask: Do returns with status 3 count as stock already returned?
+  answer: No. The customer kept the stock.
+  affects_cases: true
+- id: price_list_differs
+  where: price_list.xlsx against INVDTL.rt
+  problem: The price list rate is usually higher than the rate on the invoice.
+  ask: Which rate is used for a credit note?
+  answer: The invoice rate, always.
+  affects_cases: true
+- id: price_list_typed_by_hand
+  where: price_list.xlsx
+  problem: Item names and prices are typed in several styles, so they do not join to the item master.
+  ask: Who maintains the price list, and can it use item codes?
+  answer: Ramesh keeps it by hand. Codes can be added later.
+  affects_cases: false
+- id: duplicate_customer_codes
+  where: CUSTMST
+  problem: Some customers have two codes under one name and one licence.
+  ask: Are these the same shop?
+  answer: Yes. The older code was left behind by the ERP migration.
+  affects_cases: false
+- id: archived_invoices
+  where: INVDTL without INVHDR
+  problem: Some invoice lines have no header.
+  ask: Where are the headers for these invoices?
+  answer: They were archived. No credit is given on them without the paper copy.
+  affects_cases: false
+- id: expiry_is_month_end
+  where: BTCHMST.exp_dt
+  problem: Every expiry date is the last day of a month, because packs print only month and year.
+  ask: Can stock marked 11/2026 be sold until 30 November?
+  answer: Yes, up to and including the last day.
+  affects_cases: false
