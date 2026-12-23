@@ -1,0 +1,5 @@
+# The marker's copy. Discovery never opens this file. Marked by hand, by the same rule as Konkan's.
+fields: {}
+questions:
+  terms_follow_installation_date: [version_date, warranty_terms_2026]
+  undocumented_plan_code: [unclear_column, customers.plan]

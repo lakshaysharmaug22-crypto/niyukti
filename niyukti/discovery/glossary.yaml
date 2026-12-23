@@ -1,0 +1,91 @@
+# What a deployment engineer already knows on day one: common abbreviations, and the ideas
+# most order-and-delivery systems hold. Nothing here is taken from one customer.
+abbreviations:
+  amt: amount
+  btch: batch
+  cd: code
+  cn: credit note
+  codes: code
+  col: column
+  cr: credit
+  crnote: credit note
+  cty: city
+  cust: customer
+  d: dispatched
+  dlv: delivery
+  dscr: description
+  dt: date
+  dtl: line
+  ent: entered
+  exp: expiry
+  fl: flag
+  gatelog: gate log
+  gl: gate log
+  hdr: header
+  inv: invoice
+  itm: item
+  lic: licence
+  lmt: limit
+  ln: line
+  lr: licence register
+  mst: master
+  nm: name
+  "no": number
+  ord: order
+  pk: pack
+  ptr: trade price
+  qty: quantity
+  r: received
+  reg: register
+  rmk: remark
+  rt: rate
+  rtn: return
+  sch: schedule
+  stat: status
+  tbl: table
+  tot: total
+  ts: time
+  vrf: verification
+
+# Each idea: the words a name for it needs, with alternatives split by a bar, and the kinds of value that fit.
+concepts:
+  amount: {words: [amount], kinds: [money, count]}
+  batch: {words: [batch], kinds: [key]}
+  city: {words: [city], kinds: [text]}
+  code_column: {words: [column], kinds: [text]}
+  code_description: {words: [description], kinds: [text]}
+  code_table: {words: [table], kinds: [text]}
+  code_value: {words: [code], kinds: [category, text]}
+  credit_limit: {words: [credit, limit], kinds: [count, money]}
+  credit_note_date: {words: [credit, note, date], kinds: [date]}
+  credit_note_number: {words: [credit, note, number], kinds: [key]}
+  customer_code: {words: [customer, code], kinds: [key]}
+  customer_name: {words: [customer, name], kinds: [text]}
+  delivered_at: {words: [delivery, time|date], kinds: [time, date]}
+  drug_schedule: {words: [schedule], kinds: [category]}
+  entered_on: {words: [entered, date], kinds: [date]}
+  expiry_date: {words: [expiry, date], kinds: [date]}
+  hold_code: {words: [hold], kinds: [category]}
+  invoice_date: {words: [invoice, date], kinds: [date]}
+  invoice_number: {words: [invoice, number], kinds: [key]}
+  invoice_total: {words: [invoice, total|amount], kinds: [money, count]}
+  item_code: {words: [item, code], kinds: [key]}
+  item_name: {words: [item, name], kinds: [text]}
+  licence_number: {words: [licence, number], kinds: [key]}
+  line_number: {words: [line, number], kinds: [category, count]}
+  order_amount: {words: [order, amount|total], kinds: [money, count]}
+  order_date: {words: [order, date], kinds: [date]}
+  order_number: {words: [order, number], kinds: [key]}
+  pack_size: {words: [pack], kinds: [count, category, money, text]}
+  quantity_dispatched: {words: [quantity, dispatched], kinds: [count]}
+  quantity_received: {words: [quantity, received], kinds: [count]}
+  quantity_returned: {words: [return, quantity], kinds: [count]}
+  rate: {words: [rate|price], kinds: [money]}
+  remark: {words: [remark], kinds: [text, category]}
+  return_date: {words: [return, date], kinds: [date]}
+  return_number: {words: [return, number], kinds: [key]}
+  row_id: {words: [id], kinds: [count]}
+  status: {words: [status], kinds: [category]}
+  trade_price: {words: [trade, price], kinds: [money]}
+  valid_until: {words: [valid, to|until|date], kinds: [date]}
+  verification_flag: {words: [verification, flag], kinds: [category]}

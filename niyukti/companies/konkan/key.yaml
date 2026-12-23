@@ -1,0 +1,7 @@
+# The marker's copy. Discovery never opens this file.
+# Marked by hand and generously: "what is this column?" counts when the trap is an unexplained code and the
+# question shows that code. The rest of Konkan's traps were not raised at all.
+fields: {}
+questions:
+  undocumented_vehicle_class: [unclear_column, shipments.VehClass]
+  undocumented_pod_status: [unclear_column, shipments.PodStatus]

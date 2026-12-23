@@ -1,0 +1,78 @@
+# The marker's copy. Discovery never opens this file.
+fields:
+  BTCHMST.btch: batch
+  BTCHMST.exp_dt: expiry_date
+  BTCHMST.itm_cd: item_code
+  CODES.cd: code_value
+  CODES.col: code_column
+  CODES.dscr: code_description
+  CODES.tbl: code_table
+  CRNOTE.amt: amount
+  CRNOTE.cn_dt: credit_note_date
+  CRNOTE.cn_no: credit_note_number
+  CRNOTE.inv_no: invoice_number
+  CRNOTE.itm_cd: item_code
+  CUSTMST.cr_lmt: credit_limit
+  CUSTMST.cty: city
+  CUSTMST.cust_cd: customer_code
+  CUSTMST.cust_nm: customer_name
+  CUSTMST.lic_no: licence_number
+  CUSTMST.stat_cd: status
+  GATELOG.dlv_ts: delivered_at
+  GATELOG.gl_id: row_id
+  GATELOG.inv_no: invoice_number
+  GATELOG.itm_cd: item_code
+  GATELOG.qty_r: quantity_received
+  GATELOG.rmk: remark
+  INVDTL.btch: batch
+  INVDTL.inv_no: invoice_number
+  INVDTL.itm_cd: item_code
+  INVDTL.ln_no: line_number
+  INVDTL.qty_d: quantity_dispatched
+  INVDTL.rt: rate
+  INVHDR.cust_cd: customer_code
+  INVHDR.inv_dt: invoice_date
+  INVHDR.inv_no: invoice_number
+  INVHDR.stat_cd: status
+  INVHDR.tot_amt: invoice_total
+  ITMMST.itm_cd: item_code
+  ITMMST.itm_nm: item_name
+  ITMMST.pk: pack_size
+  ITMMST.sch_cd: drug_schedule
+  LICREG.cust_cd: customer_code
+  LICREG.ent_dt: entered_on
+  LICREG.lic_no: licence_number
+  LICREG.lr_id: row_id
+  LICREG.valid_to: valid_until
+  LICREG.vrf_fl: verification_flag
+  ORDHDR.amt: order_amount
+  ORDHDR.cust_cd: customer_code
+  ORDHDR.hold_cd: hold_code
+  ORDHDR.ord_dt: order_date
+  ORDHDR.ord_no: order_number
+  PTR Nov.Item: item_name
+  PTR Nov.PTR: trade_price
+  PTR Nov.Pack: pack_size
+  PTR Nov.Remark: remark
+  RTNREG.btch: batch
+  RTNREG.inv_no: invoice_number
+  RTNREG.itm_cd: item_code
+  RTNREG.qty: quantity_returned
+  RTNREG.rtn_dt: return_date
+  RTNREG.rtn_no: return_number
+  RTNREG.stat_cd: status
+
+# Which question uncovers which planted trap: the kind of question, and what it has to be about.
+questions:
+  two_policy_versions: [document_versions, returns_policy_v3]
+  version_date_rule_differs: [version_date, returns_policy_v3]
+  undocumented_customer_status: [undocumented_code, CUSTMST.stat_cd=7]
+  undocumented_hold_code: [undocumented_code, ORDHDR.hold_cd=X]
+  undocumented_licence_flag: [undocumented_code, LICREG.vrf_fl=P]
+  mixed_date_formats: [day_month_order, GATELOG.dlv_ts]
+  cancelled_returns: [rows_that_count, RTNREG.stat_cd=3]
+  price_list_differs: [rival_values, INVDTL.rt]
+  price_list_typed_by_hand: [typed_by_hand, PTR Nov.Item]
+  duplicate_customer_codes: [duplicate_entity, CUSTMST.cust_cd]
+  archived_invoices: [missing_parent, INVDTL.inv_no]
+  expiry_is_month_end: [month_end, BTCHMST.exp_dt]
