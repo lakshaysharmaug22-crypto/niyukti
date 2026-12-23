@@ -1,4 +1,4 @@
-"""niyukti build | check | lock | stats | serve"""
+"""niyukti build | check | lock | stats | serve | discover | desk"""
 
 from __future__ import annotations
 
@@ -82,9 +82,49 @@ def stats(out: Path) -> None:
         print(f"<!-- {company}: {dict(Counter(a.decision.value for a in answers))} -->")
 
 
+def discover(out: Path, company: str) -> int:
+    from niyukti.discovery import discover as look
+    from niyukti.discovery import score
+    from niyukti.discovery.report import markdown
+
+    found = look(out / company / "rollout" / "systems")
+    s = score(found, company)
+    for i, q in enumerate(found.questions, 1):
+        print(f"{i:2}. {q.ask}\n    {q.because}" + (f"\n    My guess: {q.guess}" if q.guess else ""))
+    traps = len(s.asked) + len(s.missed)
+    print(f"\n{s.fields_right}/{s.fields} fields, {len(s.asked)}/{traps} traps, {len(s.extra)} other questions")
+    if s.fields:  # only Devdar has a marked field list so far
+        report = ROOT / "docs" / f"discovery-{company}.md"
+        report.parent.mkdir(exist_ok=True)
+        report.write_text(markdown(found, company, load(company).TITLE), "utf-8")
+        print(f"wrote {report.relative_to(ROOT)}")
+    return 0
+
+
+def desk(out: Path, split: str, port: int) -> int:
+    """Devdar's tools behind the gate, with three sign-ins made for this run."""
+    import uvicorn
+
+    from niyukti.companies.devdar.desk import TOOLKIT, DevdarDesk
+    from niyukti.gate import Gate
+    from niyukti.gate.server import create_app
+    from niyukti.gate.signin import Client, Issuer
+
+    folder, work, url = out / "devdar" / split, out / "desk" / "devdar" / split, f"http://127.0.0.1:{port}"
+    gate = Gate("devdar", DevdarDesk(folder / "systems", work), TOOLKIT, load_cases(folder / "cases.jsonl"), work / "gate.db")
+    people = {"agent": {"read", "write"}, "reviewer": {"read", "approve"}, "supervisor": {"read", "manage"}}
+    made = [Client.new(name, {f"devdar:{x}" for x in scopes}) for name, scopes in people.items()]
+    print(f"tools at {url}/mcp, sign in at {url}/token")
+    for client, secret in made:
+        print(f"  {client.name:<10} {secret}")
+    uvicorn.run(create_app(gate, Issuer(url, f"{url}/mcp", [c for c, _ in made])), port=port, log_level="warning")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="niyukti", description=__doc__)
-    p.add_argument("command", choices=["build", "check", "lock", "stats", "serve"])
+    p.add_argument("command", choices=["build", "check", "lock", "stats", "serve", "discover", "desk"])
+    p.add_argument("company", nargs="?", default="devdar", choices=NAMES, help="for discover")
     p.add_argument("--data", type=Path, default=DATA)
     p.add_argument("--split", default="dev", help="which split's systems to serve")
     p.add_argument("--port", type=int, default=8080)
@@ -96,6 +136,10 @@ def main(argv: list[str] | None = None) -> int:
 
         uvicorn.run(create_app(a.data, a.split), port=a.port)
         return 0
+    if a.command == "discover":
+        return discover(a.data, a.company)
+    if a.command == "desk":
+        return desk(a.data, a.split, a.port)
     if a.command == "check":
         return check(a.data)
     {"build": build, "lock": lock, "stats": stats}[a.command](a.data)

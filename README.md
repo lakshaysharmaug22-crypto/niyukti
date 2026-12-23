@@ -8,7 +8,7 @@ Most AI pilots work in the demo and stall at the customer. The database has colu
 
 I am deploying it at three simulated companies with nothing in common, to measure how much has to be rebuilt each time.
 
-> **Status.** The three companies, the case format and the locked exams are done. The agent is next. No model has been scored yet, so there are no accuracy numbers here.
+> **Status.** Done: the three companies, the locked exams, the first look at a new customer, and the permission gate every action goes through. Next is the agent itself. No model has been scored yet, so there are no accuracy numbers here.
 
 ## The three companies
 
@@ -34,6 +34,48 @@ Each company has twelve planted traps, the sort of thing a new hire finds out th
 - Stock is typed as `8 (6 res.)`.
 
 The full lists, with the question worth asking and the customer's answer, are in [`niyukti/companies/*/traps.yaml`](niyukti/companies). The agent will be scored on how many it asks about instead of guessing.
+
+## Day one: look, change nothing, ask
+
+`niyukti discover devdar` opens the systems read-only, works out what each field means and how the tables join, then writes the questions a careful new hire would bring to the first meeting. A few it asks Devdar:
+
+> What does CUSTMST.stat_cd = 7 mean, and what should I do when I see it? *20 rows use it, but the code table only says 1 is ACTIVE, 2 is DORMANT.*
+>
+> In GATELOG.dlv_ts, is 01-09-2026 day first or month first? *My guess: day first, because some values start above 12.*
+
+The customer answers only what is asked. A trap the agent never raises stays a trap. The full list with answers is in [`docs/discovery-devdar.md`](docs/discovery-devdar.md).
+
+This version is plain rules with no model. I wrote the rules while looking at Devdar, so the only fair test is the other two companies, run with the same code:
+
+| | Traps raised as a question |
+|---|---|
+| Devdar, which the rules were written for | 12 of 12 |
+| Konkan, never adjusted for | 2 of 12 |
+| Thar, never adjusted for | 2 of 12 |
+
+The last two were marked by hand, giving the benefit of the doubt. It matches 60 of Devdar's 61 fields, and on Konkan it is fairly sure a lorry receipt number is a licence number. Rules like these do not travel. That is the baseline the model has to beat.
+
+## No write without permission
+
+The model says what it would like to do. The gate decides whether it happens, and never sees the model's reasoning, so no wording in a customer's message can talk it round.
+
+```mermaid
+flowchart LR
+    A[Agent] -->|MCP over HTTP<br/>15-minute token| G{Gate}
+    G -->|Observe| N[Noted only]
+    G -->|Suggest| S[Shown to staff]
+    G -->|Act with approval| P[Waits for a person]
+    P -->|yes, to these exact values| W[(Working copy<br/>of the ERP)]
+    G -->|Act alone| W
+    G --> L[(Append-only log)]
+```
+
+- **Trust is earned per kind of case.** Every agent starts at Observe, and being good at short deliveries earns nothing on licence holds.
+- **A yes covers what was shown.** The stored values are carried out, not whatever the agent sends next. Nobody approves their own proposal, and no account may both act and approve.
+- **Some things are never allowed**, even for an agent that acts alone: crediting more than was billed, lifting a credit hold, using a tool on the wrong kind of case.
+- **Once means once.** Repeats, twelve requests at the same moment and a crash half-way all end in one change. The tests cut the power on both sides of the write.
+- **The log shows tampering.** Each entry carries a fingerprint of the one before it, and refusals are recorded too.
+- **It does not get in the way.** All 150 correct actions in Devdar's exam pass.
 
 ## How a case works
 
@@ -90,6 +132,8 @@ All ten splits are fingerprinted in [`exams/LOCK.json`](exams/LOCK.json). CI reb
 pip install -e '.[dev]'
 niyukti build      # create all three companies in data/, a few seconds
 niyukti check      # solve every case a second time and verify the lock
+niyukti discover   # map Devdar and list the questions
+niyukti desk       # Devdar's tools behind the gate, over MCP
 niyukti serve      # Konkan's SOAP service and Thar's API on :8080
 pytest -q
 ```
@@ -99,13 +143,13 @@ pytest -q
 - The companies are simulated. The messiness is modelled on real systems, but no real customer data is used and results will not carry over one to one.
 - Messages come from hand-written templates, so they are less varied than a real inbox.
 - Every case has one right answer under the written policy. Real desks have some that do not.
+- Only Devdar has tools behind the gate so far. The sign-in service is a small stand-in for a customer's own identity provider.
 
 ## Next
 
-1. Discovery: map each company's systems and score the questions asked
-2. Tools over MCP, with permissions, dry runs and an audit log
-3. The agent, scored with a live open model
-4. Levels of trust, from Observe to Act alone, and a console to watch it
+1. The agent, with search over the dated policies, scored with a live open model
+2. The rule for promotion from one level to the next, and a console to watch it happen
+3. Konkan and Thar, and five things going wrong on purpose
 
 ## Author
 

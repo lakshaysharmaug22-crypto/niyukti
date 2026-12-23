@@ -6,8 +6,10 @@ from pathlib import Path
 
 from niyukti import audit
 from niyukti.cli import EXAMS, ROOT
-from niyukti.companies import NAMES
+from niyukti.companies import NAMES, load
 from niyukti.contract import load_answers, load_cases
+from niyukti.discovery import discover, score
+from niyukti.discovery.report import markdown
 
 README = (ROOT / "README.md").read_text("utf-8")
 
@@ -29,3 +31,19 @@ def test_quoted_floor_is_right():
     low, high = map(int, re.search(r"between (\d+)% and (\d+)%", README).groups())
     scores = [s for n in NAMES for s in audit.best_constant(*_exam(n)).values()]
     assert (round(min(scores) * 100), round(max(scores) * 100)) == (low, high)
+
+
+def test_quoted_discovery_results_are_right(tmp_path):
+    """The same rollout systems that `niyukti discover` reads."""
+    for name in NAMES:
+        load(name).build("rollout", tmp_path / name)
+        found = discover(tmp_path / name)
+        s = score(found, name)
+        assert re.search(rf"\| {name.title()},[^|]*\| {len(s.asked)} of 12 \|", README), name
+        if s.fields:
+            assert f"{s.fields_right} of Devdar's {s.fields} fields" in README
+            assert (ROOT / "docs" / f"discovery-{name}.md").read_text("utf-8") == markdown(found, name, load(name).TITLE)
+
+
+def test_quoted_exam_size_is_right():
+    assert f"All {len(_exam('devdar')[0])} correct actions" in README
