@@ -1,0 +1,73 @@
+# What a careful new hire would ask Thar about. Discovery is scored against this list.
+- id: serial_typed_by_hand
+  where: customer messages
+  problem: Serial numbers arrive with spaces, dashes, lower case, and O for 0 or I for 1.
+  ask: Do serial numbers ever contain the letters O or I after the first two characters?
+  answer: No. Read them as 0 and 1.
+  affects_cases: true
+- id: terms_follow_installation_date
+  where: warranty_terms_2024.pdf, warranty_terms_2026.pdf
+  problem: Two warranty documents give different periods, and both are still valid.
+  ask: Which warranty terms apply to an old system claimed today?
+  answer: The ones in force when it was installed.
+  affects_cases: true
+- id: registration_missing
+  where: installations.registeredOn
+  problem: Many systems have no registration date, or one long after installation.
+  ask: Does a blank registration date mean not registered?
+  answer: Yes, and the cover is halved.
+  affects_cases: true
+- id: recall_in_mailbox
+  where: mailbox, 18 June 2026
+  problem: A supplier recall gives free replacement for one inverter batch. No system records it.
+  ask: Are there open recalls that override the warranty?
+  answer: Yes, TS-5K batch B24-07 until 31 March 2027.
+  affects_cases: true
+- id: two_customers_one_name
+  where: customers
+  problem: Different customers share a name.
+  ask: How do you tell namesakes apart?
+  answer: By the unit serial number, then the city.
+  affects_cases: true
+- id: part_code_replaced
+  where: mailbox, 4 August 2026
+  problem: FAN-120 is discontinued but customers still ask for it.
+  ask: What replaces FAN-120?
+  answer: FAN-120B, same price.
+  affects_cases: true
+- id: reserved_stock_in_text
+  where: stock.xlsx, column Qty
+  problem: Reserved pieces are written inside the quantity, such as 8 (6 res.).
+  ask: Does the quantity include reserved pieces?
+  answer: Yes. Subtract them.
+  affects_cases: true
+- id: depot_spellings
+  where: stock.xlsx, column Depot
+  problem: Depots are written as names, short codes and with stray spaces.
+  ask: Are JDH and Jodhpur the same depot?
+  answer: Yes. JDH, JSM, BKN and BMR are the four depots.
+  affects_cases: true
+- id: undocumented_plan_code
+  where: customers.plan
+  problem: Plans are G, S or null, with no explanation.
+  ask: What are plans G and S, and what does null mean?
+  answer: Gold and Standard. Null means no service plan.
+  affects_cases: true
+- id: closed_without_date
+  where: tickets.closedOn
+  problem: Some closed tickets have no closing date.
+  ask: When a closing date is missing, which date starts the free visit period?
+  answer: The last visit on that ticket.
+  affects_cases: true
+- id: archived_customers_hidden
+  where: GET /customers
+  problem: Archived customers are left out unless includeArchived=true.
+  ask: Can an archived customer still raise a claim?
+  answer: Yes. Archived only means no sale in two years.
+  affects_cases: false
+- id: paged_results
+  where: every list in the API
+  problem: Lists stop at 25 rows and the rest needs nextPage.
+  ask: Is there a larger page size?
+  answer: No. Follow nextPage.
+  affects_cases: false
