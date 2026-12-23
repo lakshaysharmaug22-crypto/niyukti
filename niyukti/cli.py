@@ -112,17 +112,18 @@ def discover(out: Path, company: str) -> int:
     return 0
 
 
-def search(out: Path) -> int:
+def search(out: Path, how: str) -> int:
     """How often each way of searching shows the agent the clause that decides the case."""
     from niyukti.search import Index, database
     from niyukti.search.evaluate import evaluate
+    from niyukti.search.index import bge_small
 
     print("| Company | What the agent reads | Has the deciding clause | Words to read |\n|---|---|---|---|")
     with database() as url:
-        index = Index(url)
+        index = Index(url, None if how == "words" else bge_small())
         for company in NAMES:
             pairs_ = list(zip(*_read(out, company, "exam"), strict=True))
-            for f in evaluate(index, company, out / company / "exam" / "systems", pairs_):
+            for f in evaluate(index, company, out / company / "exam" / "systems", pairs_, how):
                 print(f"| {load(company).TITLE} | {f.way} | {f.complete / f.cases:.0%} of {f.cases} | {f.words} |")
         index.close()
     return 0
@@ -207,6 +208,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data", type=Path, default=DATA)
     p.add_argument("--split", default="dev", help="which set of cases, and whose systems")
     p.add_argument("--port", type=int, default=8080)
+    p.add_argument(
+        "--how", default="words", choices=["words", "meaning", "both"], help="for search; the last two need [meaning]"
+    )
     p.add_argument("--case", help="for work: a case number")
     p.add_argument("--model", default="", help="such as qwen3.5:4b; the address comes from --url or NIYUKTI_MODEL_URL")
     p.add_argument("--url", default="")
@@ -231,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "check":
         return check(a.data)
     if a.command == "search":
-        return search(a.data)
+        return search(a.data, a.how)
     if a.command in ("work", "score"):
         return {"work": work, "score": score}[a.command](a)
     {"build": build, "lock": lock, "stats": stats}[a.command](a.data)
