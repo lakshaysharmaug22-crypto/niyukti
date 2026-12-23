@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "company": {
+      "title": "Company",
+      "type": "string"
+    },
+    "task_type": {
+      "title": "Task Type",
+      "type": "string"
+    },
+    "received_at": {
+      "description": "Local time (IST), no offset",
+      "format": "date-time",
+      "title": "Received At",
+      "type": "string"
+    },
+    "channel": {
+      "title": "Channel",
+      "type": "string"
+    },
+    "sender": {
+      "description": "Registered name of whoever wrote in",
+      "title": "Sender",
+      "type": "string"
+    },
+    "language": {
+      "description": "en or hinglish",
+      "title": "Language",
+      "type": "string"
+    },
+    "request": {
+      "title": "Request",
+      "type": "string"
+    },
+    "tools_allowed": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tools Allowed",
+      "type": "array"
+    }
+  },
+  "required": [
+    "case_id",
+    "company",
+    "task_type",
+    "received_at",
+    "channel",
+    "sender",
+    "language",
+    "request",
+    "tools_allowed"
+  ],
+  "title": "Case",
+  "type": "object",
+  "$comment": "contract 1.0"
+}

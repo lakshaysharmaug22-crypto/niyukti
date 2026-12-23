@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        }
+      },
+      "required": [
+        "tool",
+        "args"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "Decision": {
+      "enum": [
+        "approve",
+        "approve_partial",
+        "reject",
+        "escalate",
+        "ask_customer"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "PolicyRef": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "title": "Document",
+          "type": "string"
+        },
+        "clause": {
+          "title": "Clause",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "clause"
+      ],
+      "title": "PolicyRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "decision": {
+      "$ref": "#/$defs/Decision"
+    },
+    "action": {
+      "$ref": "#/$defs/Action"
+    },
+    "reason_code": {
+      "title": "Reason Code",
+      "type": "string"
+    },
+    "policy": {
+      "items": {
+        "$ref": "#/$defs/PolicyRef"
+      },
+      "title": "Policy",
+      "type": "array"
+    },
+    "request_facts": {
+      "additionalProperties": true,
+      "description": "What the request itself states",
+      "title": "Request Facts",
+      "type": "object"
+    },
+    "evidence": {
+      "additionalProperties": true,
+      "description": "What the company's systems show",
+      "title": "Evidence",
+      "type": "object"
+    },
+    "scenario": {
+      "title": "Scenario",
+      "type": "string"
+    },
+    "traps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Traps",
+      "type": "array"
+    },
+    "phrasing": {
+      "description": "shared, or exam_only if training never uses this wording",
+      "title": "Phrasing",
+      "type": "string"
+    },
+    "serious_if_wrong": {
+      "description": "A wrong approval here moves money or stock",
+      "title": "Serious If Wrong",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "case_id",
+    "decision",
+    "action",
+    "reason_code",
+    "policy",
+    "request_facts",
+    "evidence",
+    "scenario",
+    "traps",
+    "phrasing",
+    "serious_if_wrong"
+  ],
+  "title": "Answer",
+  "type": "object",
+  "$comment": "contract 1.0"
+}

@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "niyukti"
+version = "0.1.0"
+description = "Deploy an operations agent into a company the way you would post a new hire."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Lakshay Sharma", email = "lakshay.up23@gmail.com" }]
+dependencies = [
+  "defusedxml>=0.7",
+  "fastapi>=0.115",
+  "openpyxl>=3.1",
+  "pydantic>=2.9",
+  "pypdf>=5",
+  "pyyaml>=6",
+  "reportlab>=4.2",
+  "uvicorn>=0.32",
+]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.28", "mypy>=1.13", "pytest>=8.3", "ruff>=0.8", "types-PyYAML"]
+
+[project.scripts]
+niyukti = "niyukti.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["niyukti*"]
+
+[tool.setuptools.package-data]
+niyukti = ["companies/*/*.yaml"]
+
+[tool.ruff]
+line-length = 128
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RUF"]
+ignore = ["RUF001", "SIM117"]
+
+[tool.ruff.lint.per-file-ignores]
+"niyukti/companies/*/words.py" = ["E501"]
+"niyukti/companies/*/policy.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+ignore_missing_imports = true
