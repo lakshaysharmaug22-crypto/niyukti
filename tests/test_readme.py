@@ -10,6 +10,8 @@ from niyukti.companies import NAMES, load
 from niyukti.contract import load_answers, load_cases
 from niyukti.discovery import discover, score
 from niyukti.discovery.report import markdown
+from niyukti.gate.odds import acts_alone
+from niyukti.gate.trust import BARS, LOOKS
 from niyukti.search.evaluate import evaluate
 
 README = (ROOT / "README.md").read_text("utf-8")
@@ -66,6 +68,22 @@ def test_quoted_totals_and_search_results_are_right(exams, crossing, index):
     low, high = map(int, re.search(r"costs (\d+) to (\d+) words", README).groups())
     words = [rows[n][2].words for n in NAMES]
     assert (min(words), max(words)) == (low, high)
+
+
+def test_quoted_odds_of_acting_alone_are_right():
+    lines = README.splitlines()
+    row = lambda start: [int(n) for n in re.findall(r"(\d+)%", next(x for x in lines if x.startswith(start)))]  # noqa: E731
+    quality = [q / 100 for q in row("| The agent is really right")]
+    for start, easy in (("| Going by the score so far", True), ("| **Going by what is proven**", False)):
+        assert row(start) == [round(100 * acts_alone(q, easy=easy)) for q in quality]
+
+
+def test_quoted_promotion_rule_and_trial_are_right():
+    assert "after {}, {} and {} marked cases".format(*LOOKS) in README
+    assert "The bars are {:.0%}, {:.0%} and {:.0%}".format(*BARS.values()) in README
+    trial = json.loads((ROOT / "web" / "public" / "demo.json").read_text("utf-8"))["rollout"]["summary"]
+    marked_wrong = trial["cases"] - trial["agent_right_if_staff_were_the_key"]
+    assert f"would count {marked_wrong} mistakes. It made {trial['cases'] - trial['agent_right']}." in README
 
 
 def _locked():

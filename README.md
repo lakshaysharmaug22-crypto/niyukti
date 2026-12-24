@@ -8,7 +8,9 @@ Most AI pilots work in the demo and stall at the customer. The database has colu
 
 I am deploying it at three simulated companies with nothing in common, to measure how much has to be rebuilt each time.
 
-> **Status.** Done: the three companies, the locked exams, the first look at a new customer, the permission gate, and the agent with its document search. Next: scoring it with live open models. Until then there are no accuracy numbers for a model here, and every figure below says what it measures.
+![A case being settled: the message, the records it leads to, the policy in force that day, the sums, the decision, and a person saying yes](docs/console.gif)
+
+> **Status.** Done: the three companies, the locked exams, the first look at a new customer, the permission gate, the agent with its document search, and the promotion rule with its console. Next: scoring it with live open models. Until then there are no accuracy numbers for a model here, and every figure below says what it measures. The case above was read by a stand-in, not a model.
 
 ## The three companies
 
@@ -119,6 +121,37 @@ The usual recipe, handing the model the five best-matching passages, does badly 
 
 It costs 231 to 439 words of reading instead of about 70. These are keyword-search numbers. Search by meaning (pgvector) is built and joined to it, and has not been measured yet. The misses at Konkan and Thar are rules that exist only in an email.
 
+## Earning the right to act alone
+
+The obvious rule is to promote the agent once its score passes a bar, say 90%. That rule is easy to fool. An agent that is really right 85% of the time will have a lucky run sooner or later, and one lucky run is all it needs.
+
+So the agent is judged on what its score *proves*: the low end of the 95% range. It is looked at only after 40, 80 and 120 marked cases, because looking after every case is another way of waiting for luck. The bars are 75%, 80% and 90%, and the last step also needs a person's signature.
+
+This is the chance that an agent is acting alone within its first 200 cases. It is worked out exactly, not simulated:
+
+| The agent is really right | 85% | 90% | 95% | 97% | 99% |
+|---|---|---|---|---|---|
+| Going by the score so far | 14% | 69% | 100% | 100% | 100% |
+| **Going by what is proven** | **0%** | **2%** | **44%** | **85%** | **100%** |
+
+The price is patience: a good agent waits longer. Trust is also lost faster than it is earned. Four wrong in the last twenty costs a level. A serious mistake while acting alone sends it back to Suggest, and at any other level the count starts again. An agent that acts alone still has one case in five looked at, chosen by case number so that nobody can pick.
+
+Staff make mistakes too. In a 600-case trial where the staff are wrong 4% of the time, marking the agent against their answers would count 27 mistakes. It made 11. So a reviewer settles every disagreement, and the mark goes by that.
+
+## The console
+
+```bash
+cd web && npm ci && npm run build && cd ..
+niyukti console --model qwen3.5:4b     # a live agent on http://127.0.0.1:8080
+```
+
+- **A case, live.** The message leads to records, records to the policy version, and the lines show which record each figure came from. When a case needs approval, you are the one who gives it.
+- **Service book.** Every case of the trial as a tick, every promotion with its reason, and a slider that asks how often the rule would trust the wrong agent.
+- **The log.** Your browser checks the fingerprints itself. Change one entry and it points to it.
+- **First days.** What the agent asked before it touched a case.
+
+With no server running, the same screens play a recording. The page says whether a model or a stand-in did the reading.
+
 ## How a case works
 
 ```mermaid
@@ -196,6 +229,7 @@ Any address that speaks OpenAI's API works too: set `NIYUKTI_MODEL_URL`. Postgre
 - The companies are simulated. The messiness is modelled on real systems, but no real customer data is used and results will not carry over one to one.
 - Messages come from hand-written templates, so they are less varied than a real inbox.
 - Every case has one right answer under the written policy. Real desks have some that do not.
+- The people in the 600-case trial are simulated. Staff are wrong 4% of the time, and the reviewer never is.
 - The checks can tell that a decision is made up. They cannot tell that it is wrong.
 - Devdar's rules fit on two pages, so reading them whole is cheap. At a customer with thick manuals the agent would read whole sections instead.
 - Only Devdar has tools behind the gate so far, so the agent works only there. The sign-in service is a small stand-in for a customer's own identity provider.
@@ -203,8 +237,8 @@ Any address that speaks OpenAI's API works too: set `NIYUKTI_MODEL_URL`. Postgre
 ## Next
 
 1. Live scores: three open models, against a simple tool loop on the same cases
-2. The rule for promotion from one level to the next, and a console to watch it happen
-3. Konkan and Thar, and five things going wrong on purpose
+2. Konkan and Thar, and five things going wrong on purpose
+3. Abhyas: a small model trained for this job, tried at the company it has never seen
 
 ## Author
 
