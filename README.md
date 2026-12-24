@@ -8,7 +8,9 @@ Most AI pilots work in the demo and stall at the customer. The database has colu
 
 I am deploying it at three simulated companies with nothing in common, to measure how much has to be rebuilt each time.
 
-![A case being settled: the message, the records it leads to, the policy in force that day, the sums, the decision, and a person saying yes](docs/console.gif)
+**[Open the live console](https://lakshaysharmaug22-crypto.github.io/niyukti/)** and approve a case yourself.
+
+[![A case being settled: the message, the records it leads to, the policy in force that day, the sums, the decision, and a person saying yes](docs/console.gif)](https://lakshaysharmaug22-crypto.github.io/niyukti/)
 
 > **Status.** Done: the three companies, the locked exams, the first look at a new customer, the permission gate, the agent with its document search, and the promotion rule with its console. Next: scoring it with live open models. Until then there are no accuracy numbers for a model here, and every figure below says what it measures. The case above was read by a stand-in, not a model.
 
@@ -150,7 +152,7 @@ niyukti console --model qwen3.5:4b     # a live agent on http://127.0.0.1:8080
 - **The log.** Your browser checks the fingerprints itself. Change one entry and it points to it.
 - **First days.** What the agent asked before it touched a case.
 
-With no server running, the same screens play a recording. The page says whether a model or a stand-in did the reading.
+The [public page](https://lakshaysharmaug22-crypto.github.io/niyukti/) has no server behind it, so the same screens play a recording. The page says whether a model or a stand-in did the reading.
 
 ## How a case works
 

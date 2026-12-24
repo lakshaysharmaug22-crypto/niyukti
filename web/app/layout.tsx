@@ -6,9 +6,15 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+const title = "Niyukti";
+const description = "Watch an operations agent settle a case, and see how it earns the right to act alone.";
+const home = "https://lakshaysharmaug22-crypto.github.io/niyukti/";
+
 export const metadata: Metadata = {
-  title: "Niyukti",
-  description: "Watch an operations agent settle a case, and see how it earns the right to act alone.",
+  title,
+  description,
+  openGraph: { title, description, url: home, type: "website", images: [{ url: `${home}cover.png`, width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image" },
   authors: [{ name: "Lakshay Sharma", url: "https://github.com/lakshaysharmaug22-crypto" }],
 };
 
