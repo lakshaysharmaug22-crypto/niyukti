@@ -12,7 +12,7 @@ const PAGES = { case: "A case, live", book: "Service book", log: "The log", days
 type Page = keyof typeof PAGES;
 
 const here = (): Page => {
-  const at = window.location.hash.slice(2);
+  const at = window.location.hash.slice(1);
   return at in PAGES ? (at as Page) : "case";
 };
 
@@ -55,7 +55,7 @@ export function Console() {
         </div>
         <nav className="tabs" aria-label="Pages">
           {(Object.keys(PAGES) as Page[]).map((p) => (
-            <button key={p} aria-current={p === page ? "page" : undefined} onClick={() => (window.location.hash = `/${p}`)}>
+            <button key={p} aria-current={p === page ? "page" : undefined} onClick={() => (window.location.hash = p)}>
               {PAGES[p]}
             </button>
           ))}
