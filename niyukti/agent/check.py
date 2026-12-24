@@ -67,9 +67,9 @@ def problems(
         concept = tool.schema["properties"].get(name, {}).get("x-means")
         if isinstance(value, int | float) and not isinstance(value, bool):
             if _number(value) not in seen:
-                out.append(f"{name} {value} is not in the records or the sums.")
+                out.append(f"The {name} {value} is not in the records or the sums.")
         elif concept and plain(value) not in _values(concept, facts, evidence):
-            out.append(f"{name} {value} is not in the message or the records.")
+            out.append(f"The {name} {value} is not in the message or the records.")
     asked, given = _number(facts.get("quantity")), _number(_granted(tool, action))
     if asked is not None and given is not None and given > asked:
         out.append(f"You are giving {given:f}, and only {asked:f} was asked for.")

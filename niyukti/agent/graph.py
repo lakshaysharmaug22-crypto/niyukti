@@ -8,7 +8,7 @@ Saving after every step is what lets a case wait days for an approval, or surviv
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
@@ -40,6 +40,7 @@ class State(TypedDict, total=False):
     facts: dict[str, Any]
     evidence: dict[str, Any]
     basis: str
+    versions: list[dict[str, Any]]
     clauses: list[dict[str, Any]]
     sums: list[dict[str, str]]
     reply: dict[str, Any]
@@ -81,6 +82,19 @@ class Agent:
     def carry_on(self, case_id: str, review: dict[str, Any] | None = None) -> State:
         """After a person's answer, or after a crash, when there is no answer to pass on."""
         return self._run(Command(resume=review) if review is not None else None, case_id)
+
+    def steps(
+        self, case: Case | None, case_id: str = "", review: dict[str, Any] | None = None
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        """The same work, one finished step at a time, for a screen that shows it happening. Give a case to start
+        one, or a case number and a person's answer to continue one."""
+        go: Any = Command(resume=review)
+        if case:
+            case_id = case.case_id
+            go = {"calls": [], "history": [], "problem": "", "outcome": {}, "case": case.model_dump(mode="json")}
+        for update in self.graph.stream(go, {"configurable": {"thread_id": case_id}}, stream_mode="updates"):
+            for name, change in update.items():
+                yield ("waiting", change[0].value) if name == "__interrupt__" else (name, change or {})
 
     def _run(self, go: Any, case_id: str) -> State:
         return cast(State, self.graph.invoke(go, {"configurable": {"thread_id": case_id}}))
@@ -139,8 +153,9 @@ class Agent:
         today = date.fromisoformat(s["case"]["received_at"][:10])
         choices = {name: _in_force(found, date.fromisoformat(day), today) for name, day in dates.items()}
         default = next(iter(dates))
+        versions = _versions(found)
         if all(c == choices[default] for c in choices.values()):
-            return {"basis": default, "clauses": choices[default]}
+            return {"basis": default, "clauses": choices[default], "versions": versions}
         newest = max((c for c in found if c["starts"]), key=lambda c: c["starts"])["document"]
         first = next(c["section"] for c in found if c["document"] == newest)
         about = [c for c in found if c["document"] == newest and c["section"] == first]
@@ -148,7 +163,7 @@ class Agent:
         said, calls = self._ask(s, q)
         chosen = str(said.reply.get("date"))
         basis = chosen if chosen in dates else default
-        return {"basis": basis, "clauses": choices[basis], "calls": calls}
+        return {"basis": basis, "clauses": choices[basis], "versions": versions, "calls": calls}
 
     def _notes(self, s: State, documents: bool = False) -> list[dict[str, str]]:
         opened = {r["table"] for r in s["evidence"]["records"]} | set(s["evidence"]["empty"])
@@ -232,6 +247,11 @@ class Agent:
                 return {"outcome": {**out, "status": "declined", "note": str(review.get("note", ""))}}
             said = self.box.call(s["case"]["case_id"], action["tool"], action["args"])  # the gate finds it already done
         return {"outcome": {**out, "status": said.status, "result": said.result}}
+
+
+def _versions(clauses: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every document search brought up, with its dates, so that what was set aside can be shown too."""
+    return list({c["document"]: {k: c[k] for k in ("document", "starts", "ends")} for c in clauses}.values())
 
 
 def _in_force(clauses: list[dict[str, Any]], day: date, today: date) -> list[dict[str, Any]]:
