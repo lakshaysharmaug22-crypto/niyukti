@@ -1,4 +1,4 @@
-"""niyukti build | check | lock | stats | serve | discover | desk | search | work | score"""
+"""niyukti build | check | lock | stats | serve | discover | desk | search | work | score | console"""
 
 from __future__ import annotations
 
@@ -177,6 +177,37 @@ def score(a: argparse.Namespace) -> int:
     return 0
 
 
+def console(a: argparse.Namespace) -> int:
+    """The screens, with a live agent behind them. Open web/ once with npm run build, or use its dev server."""
+    import tempfile
+
+    import uvicorn
+    from langgraph.checkpoint.postgres import PostgresSaver
+
+    from niyukti.agent.bench import first_days
+    from niyukti.agent.graph import Agent, kinds
+    from niyukti.agent.toolbox import Direct
+    from niyukti.companies.devdar.desk import TOOLKIT, DevdarDesk
+    from niyukti.console import create_app
+    from niyukti.gate import Gate, Level, Principal
+    from niyukti.gate.trust import Trust
+    from niyukti.search import Index, database
+
+    folder, (cases, _) = a.data / "devdar" / a.split, _read(a.data, "devdar", a.split)
+    rule = Principal("promotion-rule", frozenset({"devdar:manage"}))
+    with database() as url, tempfile.TemporaryDirectory() as work, PostgresSaver.from_conn_string(url) as saved:
+        saved.setup()
+        gate = Gate("devdar", DevdarDesk(folder / "systems", Path(work), Index(url)), TOOLKIT, cases)
+        for kind in kinds("devdar"):
+            gate.set_level(rule, "agent", kind, Level.ACT_WITH_APPROVAL, "so that you can approve something")
+        box = Direct(gate, Principal("agent", frozenset({"devdar:read", "devdar:write"})))
+        agent = Agent(box, _model(a), first_days("devdar", folder / "systems"), kinds("devdar"), saved)
+        print(f"open http://127.0.0.1:{a.port}")
+        app = create_app(gate, agent, Trust(gate, rule), cases, ROOT / "web" / "out")
+        uvicorn.run(app, port=a.port, log_level="warning")
+    return 0
+
+
 def desk(out: Path, split: str, port: int) -> int:
     """Devdar's tools behind the gate, with three sign-ins made for this run."""
     import uvicorn
@@ -202,7 +233,7 @@ def desk(out: Path, split: str, port: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="niyukti", description=__doc__)
-    commands = ["build", "check", "lock", "stats", "serve", "discover", "desk", "search", "work", "score"]
+    commands = ["build", "check", "lock", "stats", "serve", "discover", "desk", "search", "work", "score", "console"]
     p.add_argument("command", choices=commands)
     p.add_argument("company", nargs="?", default="devdar", choices=NAMES, help="for discover")
     p.add_argument("--data", type=Path, default=DATA)
@@ -236,8 +267,8 @@ def main(argv: list[str] | None = None) -> int:
         return check(a.data)
     if a.command == "search":
         return search(a.data, a.how)
-    if a.command in ("work", "score"):
-        return {"work": work, "score": score}[a.command](a)
+    if a.command in ("work", "score", "console"):
+        return {"work": work, "score": score, "console": console}[a.command](a)
     {"build": build, "lock": lock, "stats": stats}[a.command](a.data)
     return 0
 
