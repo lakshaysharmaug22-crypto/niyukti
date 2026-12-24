@@ -129,9 +129,9 @@ function Body({ step, story, steps, settle }: { step: Step; story: Story; steps:
     case "check":
       return data.problem ? (
         <>
-          <p className="wrong">{data.problem}</p>
+          <p className="wrong">{data.problem.replace(/([.] )([a-z])/g, (_, dot: string, a: string) => dot + a.toUpperCase())}</p>
           <p className="soft" style={{ marginTop: 12 }}>
-            {data.outcome ? "Three tries were not enough, so a person takes over." : "The agent gets this back in these words and has to answer again."}
+            {data.outcome ? "Three tries were not enough, so a person takes over." : "The agent gets this back and has to answer again."}
           </p>
         </>
       ) : (
